@@ -1,0 +1,53 @@
+[project]
+name = "omniflow-backend"
+version = "0.1.0"
+description = "OmniFlow (MetaOS) Autonomous Marketing Operating System Backend"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.6.0",
+    "email-validator>=2.2.0",
+    "sqlalchemy>=2.0.35",
+    "alembic>=1.14.0",
+    "pyjwt>=2.9.0",
+    "bcrypt>=4.2.0",
+    "cryptography>=43.0.0",
+    "httpx>=0.27.0",
+    "structlog>=24.4.0",
+    "python-multipart>=0.0.12",
+    "langgraph>=0.2.0",
+    "langchain-core>=0.3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.7.0",
+]
+postgres = [
+    "psycopg[binary]>=3.2.0",
+    "pgvector>=0.3.6",
+]
+agents = [
+    "langgraph>=0.2.0",
+    "langchain-core>=0.3.0",
+    "celery>=5.4.0",
+    "redis>=5.2.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+ignore = ["B008"]
