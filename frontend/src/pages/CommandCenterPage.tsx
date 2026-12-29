@@ -200,6 +200,33 @@ export function CommandCenterPage() {
                 </div>
               )}
 
+              {Boolean(
+                run.output_payload?.intelligence_summary ||
+                  run.output_payload?.strategy_summary ||
+                  run.output_payload?.creative_summary
+              ) && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+                  {run.output_payload?.intelligence_summary != null && (
+                    <div className="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 border border-slate-200 dark:border-slate-800">
+                      <div className="font-semibold text-slate-300 mb-1">Intelligence Output</div>
+                      <p className="text-slate-400">{String(run.output_payload.intelligence_summary)}</p>
+                    </div>
+                  )}
+                  {run.output_payload?.strategy_summary != null && (
+                    <div className="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 border border-slate-200 dark:border-slate-800">
+                      <div className="font-semibold text-slate-300 mb-1">Strategy Output</div>
+                      <p className="text-slate-400">{String(run.output_payload.strategy_summary)}</p>
+                    </div>
+                  )}
+                  {run.output_payload?.creative_summary != null && (
+                    <div className="rounded-lg bg-slate-50 dark:bg-slate-950/60 p-2.5 border border-slate-200 dark:border-slate-800">
+                      <div className="font-semibold text-slate-300 mb-1">Creative Output</div>
+                      <p className="text-slate-400">{String(run.output_payload.creative_summary)}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
                 {run.tasks.map((task) => (
                   <div
