@@ -194,9 +194,19 @@ export function CreativeStudioPage() {
     async (doc: Record<string, unknown>, width: number, height: number) => {
       const c = fabricRef.current;
       if (!c) return;
+      const normalized = {
+        ...doc,
+        objects: Array.isArray(doc.objects)
+          ? (doc.objects as Array<Record<string, unknown>>).map((obj) => ({
+              originX: "left",
+              originY: "top",
+              ...obj,
+            }))
+          : [],
+      };
       skipHistoryRef.current = true;
       c.setDimensions({ width, height });
-      await c.loadFromJSON(doc);
+      await c.loadFromJSON(normalized);
       c.renderAll();
       skipHistoryRef.current = false;
       pushHistory();
@@ -324,6 +334,8 @@ export function CreativeStudioPage() {
       fontWeight,
       fontFamily: "Inter",
       fill: "#FFFFFF",
+      originX: "left",
+      originY: "top",
     });
     c.add(tb);
     c.setActiveObject(tb);
@@ -336,13 +348,13 @@ export function CreativeStudioPage() {
     const fill = brandKit?.brand_colors?.[1] || "#6366F1";
     let obj: fabric.FabricObject;
     if (kind === "circle") {
-      obj = new fabric.Circle({ left: 200, top: 200, radius: 90, fill });
+      obj = new fabric.Circle({ left: 200, top: 200, radius: 90, fill, originX: "left", originY: "top" });
     } else if (kind === "triangle") {
-      obj = new fabric.Triangle({ left: 200, top: 200, width: 180, height: 160, fill });
+      obj = new fabric.Triangle({ left: 200, top: 200, width: 180, height: 160, fill, originX: "left", originY: "top" });
     } else if (kind === "cta") {
-      obj = new fabric.Rect({ left: 200, top: 200, width: 280, height: 64, rx: 32, ry: 32, fill });
+      obj = new fabric.Rect({ left: 200, top: 200, width: 280, height: 64, rx: 32, ry: 32, fill, originX: "left", originY: "top" });
     } else {
-      obj = new fabric.Rect({ left: 200, top: 200, width: 240, height: 160, rx: 12, ry: 12, fill });
+      obj = new fabric.Rect({ left: 200, top: 200, width: 240, height: 160, rx: 12, ry: 12, fill, originX: "left", originY: "top" });
     }
     c.add(obj);
     c.setActiveObject(obj);
@@ -354,7 +366,7 @@ export function CreativeStudioPage() {
     if (!c) return;
     const img = await fabric.FabricImage.fromURL(dataUrl);
     img.scaleToWidth(260);
-    img.set({ left: 100, top: 100 });
+    img.set({ left: 100, top: 100, originX: "left", originY: "top" });
     c.add(img);
     c.setActiveObject(img);
     c.renderAll();
@@ -431,7 +443,12 @@ export function CreativeStudioPage() {
         width: currentPage.width,
         height: currentPage.height,
       }),
-    onSuccess: (res) => setAiConcepts(res.concepts),
+    onSuccess: async (res) => {
+      setAiConcepts(res.concepts);
+      if (res.concepts[0]) {
+        await handleUseConcept(res.concepts[0]);
+      }
+    },
   });
 
   const adaptMutation = useMutation({
@@ -454,7 +471,10 @@ export function CreativeStudioPage() {
   const uploadMutation = useMutation({
     mutationFn: (body: { asset_type: string; name: string; data_url: string; mime_type: string }) =>
       api.uploadBrandAsset(businessId!, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["brand-assets", businessId] }),
+    onSuccess: async (asset) => {
+      queryClient.invalidateQueries({ queryKey: ["brand-assets", businessId] });
+      await addImageFromUrl(asset.data_url);
+    },
   });
 
   function handleFileUpload(e: ChangeEvent<HTMLInputElement>) {
@@ -472,6 +492,7 @@ export function CreativeStudioPage() {
       }
     };
     reader.readAsDataURL(file);
+    e.target.value = "";
   }
 
   function exportImage(format: "png" | "jpeg") {
@@ -525,7 +546,7 @@ export function CreativeStudioPage() {
   const isTextbox = selectedObj?.type === "textbox" || selectedObj?.type === "Textbox";
 
   return (
-    <div className="flex flex-col h-[calc(100vh-5.5rem)] -m-6 bg-slate-950 text-slate-100">
+    <div className="flex flex-col h-screen -m-6 bg-slate-950 text-slate-100">
       {/* Top Toolbar */}
       <div className="h-13 px-4 py-2 border-b border-slate-800 bg-slate-900/90 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -617,7 +638,7 @@ export function CreativeStudioPage() {
         </div>
 
         {/* Left Drawer */}
-        <div className="w-72 border-r border-slate-800 bg-slate-900/60 p-3 overflow-y-auto space-y-3 text-xs">
+        <div className="w-64 shrink-0 border-r border-slate-800 bg-slate-900/60 p-3 overflow-y-auto space-y-3 text-xs">
           {activeTab === "templates" && (
             <>
               <input
@@ -694,6 +715,11 @@ export function CreativeStudioPage() {
               >
                 {aiMutation.isPending ? "Generating 3 Concepts..." : "Generate Editable Concepts"}
               </button>
+              {aiMutation.isError && (
+                <p className="text-rose-400 text-[11px]">
+                  {aiMutation.error instanceof Error ? aiMutation.error.message : "Failed to generate poster"}
+                </p>
+              )}
               {aiConcepts.map((c) => (
                 <div key={c.concept_name} className="rounded-lg border border-slate-800 bg-slate-950 p-2.5 space-y-1">
                   <div className="font-semibold text-indigo-400">{c.concept_name}</div>
@@ -764,9 +790,14 @@ export function CreativeStudioPage() {
           {activeTab === "uploads" && (
             <div className="space-y-3">
               <label className="block w-full text-center rounded-lg border border-dashed border-slate-600 p-3 cursor-pointer hover:bg-slate-800">
-                Upload Logo / Product Image
+                {uploadMutation.isPending ? "Uploading..." : "Upload Logo / Product Image"}
                 <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
               </label>
+              {uploadMutation.isError && (
+                <p className="text-rose-400 text-[11px]">
+                  {uploadMutation.error instanceof Error ? uploadMutation.error.message : "Upload failed"}
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 {brandAssets.map((a) => (
                   <button
@@ -850,15 +881,24 @@ export function CreativeStudioPage() {
         </div>
 
         {/* Central Canvas Viewport */}
-        <div className="flex-1 bg-slate-950 overflow-auto flex flex-col items-center justify-center p-6">
+        <div className="flex-1 min-w-0 bg-slate-950 overflow-auto flex flex-col items-center p-6">
           <div
             style={{
-              transform: `scale(${zoom})`,
-              transformOrigin: "center center",
+              width: currentPage.width * zoom,
+              height: currentPage.height * zoom,
             }}
-            className="shadow-2xl ring-1 ring-slate-800"
+            className="relative shrink-0 my-auto shadow-2xl ring-1 ring-slate-800"
           >
-            <canvas ref={canvasElRef} />
+            <div
+              style={{
+                width: currentPage.width,
+                height: currentPage.height,
+                transform: `scale(${zoom})`,
+                transformOrigin: "top left",
+              }}
+            >
+              <canvas ref={canvasElRef} />
+            </div>
           </div>
 
           {adaptedVariants.length > 0 && (
@@ -880,7 +920,7 @@ export function CreativeStudioPage() {
         </div>
 
         {/* Right Properties Panel */}
-        <div className="w-64 border-l border-slate-800 bg-slate-900/60 p-3 overflow-y-auto space-y-3 text-xs">
+        <div className="w-56 shrink-0 border-l border-slate-800 bg-slate-900/60 p-3 overflow-y-auto space-y-3 text-xs">
           <div className="font-semibold text-sm">Properties</div>
           {!selectedObj ? (
             <p className="text-slate-500">Select an object on the canvas to edit its properties.</p>

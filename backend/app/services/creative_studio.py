@@ -2,6 +2,7 @@ import copy
 import json
 from typing import Any
 
+import httpx
 from sqlalchemy.orm import Session
 
 from app.models.business import BrandIdentityProfile, BusinessProfile
@@ -62,9 +63,11 @@ async def generate_ai_poster_concepts(
         f"Language: {language}. Company: {company_name} ({business.industry}). "
         f"Brief: {prompt}. Occasion: {occasion or 'None'}. Offer: {offer or 'None'}. Style: {design_style}."
     )
-    llm_res = await llm.generate(llm_prompt)
-    if not llm_res.is_simulated:
-        try:
+    provider_used = "template_fallback"
+    try:
+        llm_res = await llm.generate(llm_prompt)
+        provider_used = llm_res.provider
+        if not llm_res.is_simulated:
             raw = llm_res.content.strip().strip("`")
             if raw.startswith("json"):
                 raw = raw[4:].strip()
@@ -73,9 +76,8 @@ async def generate_ai_poster_concepts(
             headline = str(parsed.get("headline", headline))[:60]
             subtext = str(parsed.get("subtext", subtext))[:105]
             cta = str(parsed.get("cta", cta))[:24]
-        except (json.JSONDecodeError, ValueError, TypeError):
-            # Fall back to deterministic copy if LLM output is not valid JSON.
-            parsed = {}
+    except (httpx.HTTPError, json.JSONDecodeError, ValueError, TypeError):
+        provider_used = "template_fallback"
 
     specs = [
         ("Luxury Centered Frame", "centered_luxury", "Balanced editorial hierarchy with framed borders and centered CTA."),
@@ -111,7 +113,7 @@ async def generate_ai_poster_concepts(
         organization_id=business.organization_id,
         business_id=business.id,
         prompt=prompt,
-        provider=llm_res.provider,
+        provider=provider_used,
         status="completed",
         concepts_json=concepts,
     )

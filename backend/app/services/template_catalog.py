@@ -350,6 +350,10 @@ def build_fabric_document(
         },
     ])
 
+    for obj in objects:
+        obj.setdefault("originX", "left")
+        obj.setdefault("originY", "top")
+
     return {"version": "6.0.0", "background": bg_color, "objects": objects}
 
 
