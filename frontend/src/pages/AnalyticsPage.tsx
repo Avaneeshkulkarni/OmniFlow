@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, CheckCircle2, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
@@ -12,9 +13,12 @@ export function AnalyticsPage() {
   });
   const businessId = activeBusinessId || businesses[0]?.id || null;
 
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+
   const { data: analytics } = useQuery({
-    queryKey: ["analytics", businessId],
-    queryFn: () => api.getAnalytics(businessId!),
+    queryKey: ["analytics", businessId, startDate, endDate],
+    queryFn: () => api.getAnalytics(businessId!, startDate || undefined, endDate || undefined),
     enabled: Boolean(businessId),
   });
 
@@ -47,15 +51,29 @@ export function AnalyticsPage() {
             {analytics?.attribution_note}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => analyzeMutation.mutate()}
-          disabled={analyzeMutation.isPending}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-sm font-medium text-white"
-        >
-          <Sparkles className="h-4 w-4" />
-          Run Optimization Analysis
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-transparent px-2.5 py-1.5 text-xs"
+          />
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="rounded-lg border border-slate-700 bg-transparent px-2.5 py-1.5 text-xs"
+          />
+          <button
+            type="button"
+            onClick={() => analyzeMutation.mutate()}
+            disabled={analyzeMutation.isPending}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-sm font-medium text-white"
+          >
+            <Sparkles className="h-4 w-4" />
+            Run Optimization Analysis
+          </button>
+        </div>
       </div>
 
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-4">

@@ -174,6 +174,20 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
+  compareCompetitors: (businessId: string) =>
+    request<{
+      business_name: string;
+      summary: string;
+      is_simulated: boolean;
+      comparisons: Array<{
+        competitor: string;
+        positioning_gap: string;
+        their_strength: string;
+        their_weakness: string;
+        winning_angle: string;
+      }>;
+    }>(`/businesses/${businessId}/competitors/compare`, { method: "POST" }),
+
   listStrategies: (businessId: string) =>
     request<MarketingStrategy[]>(`/businesses/${businessId}/strategies`),
 
@@ -231,6 +245,25 @@ export const api = {
       method: "POST",
     }),
 
+  generateSocialCaption: (
+    businessId: string,
+    body: { platform: string; topic: string; tone?: string }
+  ) =>
+    request<{ platform: string; caption: string; hashtags: string[] }>(
+      `/businesses/${businessId}/social-posts/generate-caption`,
+      { method: "POST", body: JSON.stringify(body) }
+    ),
+
+  updateSocialPost: (
+    businessId: string,
+    postId: string,
+    body: { caption: string; hashtags?: string[] }
+  ) =>
+    request<SocialPost>(`/businesses/${businessId}/social-posts/${postId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+
   getCalendar: (businessId: string) =>
     request<FestivalEvent[]>(`/businesses/${businessId}/calendar`),
 
@@ -271,8 +304,13 @@ export const api = {
       { method: "POST" }
     ),
 
-  getAnalytics: (businessId: string) =>
-    request<AnalyticsBreakdown>(`/businesses/${businessId}/analytics`),
+  getAnalytics: (businessId: string, startDate?: string, endDate?: string) => {
+    const params = new URLSearchParams();
+    if (startDate) params.set("start_date", startDate);
+    if (endDate) params.set("end_date", endDate);
+    const qs = params.toString();
+    return request<AnalyticsBreakdown>(`/businesses/${businessId}/analytics${qs ? `?${qs}` : ""}`);
+  },
 
   listOptimizations: (businessId: string) =>
     request<OptimizationRecommendation[]>(`/businesses/${businessId}/optimizations`),

@@ -67,7 +67,7 @@ def test_langgraph_orchestrator_and_approval_flow(client):
         f"/api/v1/businesses/{business_id}/command",
         headers=headers,
         json={
-            "objective": "Launch festive kurta campaign for ages 18-35",
+            "objective": "Create a campaign strategy and creatives for festive kurtas",
             "proposed_daily_budget": 1000.0,
             "campaign_objective": "sales",
         },

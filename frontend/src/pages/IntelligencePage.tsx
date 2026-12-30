@@ -4,6 +4,17 @@ import { Radar, Users } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAppStore } from "@/stores/useAppStore";
 
+function cleanLines(raw: string): string[] {
+  const stripped = raw
+    .replace(/[*#`]/g, "")
+    .replace(/\s+([•\-]\s+)/g, "\n")
+    .trim();
+  return stripped
+    .split(/\n+/)
+    .map((l) => l.replace(/^[-•]\s*/, "").trim())
+    .filter(Boolean);
+}
+
 export function IntelligencePage() {
   const queryClient = useQueryClient();
   const activeBusinessId = useAppStore((s) => s.activeBusinessId);
@@ -119,14 +130,18 @@ export function IntelligencePage() {
                 )}
               </div>
             </div>
-            <p className="text-xs text-slate-300">{rep.market_summary}</p>
+            <div className="space-y-1.5 text-sm leading-relaxed text-slate-300">
+              {cleanLines(rep.market_summary).map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               {Object.entries(rep.swot_analysis).map(([k, items]) => (
                 <div key={k} className="rounded-lg bg-slate-50 dark:bg-slate-950/50 p-3">
                   <div className="uppercase font-semibold text-slate-400 mb-1">{k}</div>
-                  <ul className="list-disc list-inside space-y-0.5">
+                  <ul className="list-disc list-inside space-y-1">
                     {items.map((item) => (
-                      <li key={item}>{item}</li>
+                      <li key={item}>{cleanLines(item).join(" ")}</li>
                     ))}
                   </ul>
                 </div>

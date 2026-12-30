@@ -1,4 +1,5 @@
 import math
+from datetime import date
 from typing import Any
 
 from sqlalchemy import func
@@ -10,44 +11,66 @@ from app.models.marketing import MarketingMetric
 from app.services.governance import record_audit_log
 
 
-def compute_analytics_breakdown(db: Session, business: BusinessProfile) -> dict[str, Any]:
-    """Return channel-level KPIs separating platform-reported vs verified business revenue."""
-    rows = (
-        db.query(
-            MarketingMetric.channel,
-            func.coalesce(func.sum(MarketingMetric.spend), 0.0),
-            func.coalesce(func.sum(MarketingMetric.impressions), 0),
-            func.coalesce(func.sum(MarketingMetric.clicks), 0),
-            func.coalesce(func.sum(MarketingMetric.conversions), 0),
-            func.coalesce(func.sum(MarketingMetric.platform_reported_revenue), 0.0),
-            func.coalesce(func.sum(MarketingMetric.verified_business_revenue), 0.0),
-        )
-        .filter(MarketingMetric.business_id == business.id)
-        .group_by(MarketingMetric.channel)
-        .all()
-    )
+def compute_analytics_breakdown(
+    db: Session,
+    business: BusinessProfile,
+    *,
+    start_date: date | None = None,
+    end_date: date | None = None,
+) -> dict[str, Any]:
+    """Return channel-level KPIs with optional date-range filtering and anomaly flags."""
+    query = db.query(
+        MarketingMetric.channel,
+        func.coalesce(func.sum(MarketingMetric.spend), 0.0),
+        func.coalesce(func.sum(MarketingMetric.impressions), 0),
+        func.coalesce(func.sum(MarketingMetric.clicks), 0),
+        func.coalesce(func.sum(MarketingMetric.conversions), 0),
+        func.coalesce(func.sum(MarketingMetric.platform_reported_revenue), 0.0),
+        func.coalesce(func.sum(MarketingMetric.verified_business_revenue), 0.0),
+    ).filter(MarketingMetric.business_id == business.id)
+
+    if start_date:
+        query = query.filter(MarketingMetric.metric_date >= start_date)
+    if end_date:
+        query = query.filter(MarketingMetric.metric_date <= end_date)
+
+    rows = query.group_by(MarketingMetric.channel).all()
     channels = []
+    anomalies = []
     for ch, spend, impr, clicks, conv, plat_rev, ver_rev in rows:
         spend_f = float(spend)
+        impr_i = int(impr)
+        clicks_i = int(clicks)
+        conv_i = int(conv)
+        ctr = round((clicks_i / impr_i) * 100, 2) if impr_i > 0 else 0.0
+        cpm = round((spend_f / impr_i) * 1000, 2) if impr_i > 0 else 0.0
+        conv_rate = round((conv_i / clicks_i) * 100, 2) if clicks_i > 0 else 0.0
+
+        if impr_i >= 500 and ctr < 0.5:
+            anomalies.append(f"Low CTR anomaly on {ch}: {ctr}% across {impr_i} impressions.")
+
         channels.append(
             {
                 "channel": ch,
                 "spend": spend_f,
-                "impressions": int(impr),
-                "clicks": int(clicks),
-                "conversions": int(conv),
+                "impressions": impr_i,
+                "clicks": clicks_i,
+                "conversions": conv_i,
                 "platform_reported_revenue": float(plat_rev),
                 "verified_business_revenue": float(ver_rev),
                 "roas_platform": round(float(plat_rev) / spend_f, 2) if spend_f > 0 else 0.0,
                 "roas_verified": round(float(ver_rev) / spend_f, 2) if spend_f > 0 else 0.0,
-                "ctr": round((int(clicks) / int(impr)) * 100, 2) if int(impr) > 0 else 0.0,
-                "cpc": round(spend_f / int(clicks), 2) if int(clicks) > 0 else 0.0,
-                "cpa": round(spend_f / int(conv), 2) if int(conv) > 0 else 0.0,
+                "ctr": ctr,
+                "cpm": cpm,
+                "conversion_rate": conv_rate,
+                "cpc": round(spend_f / clicks_i, 2) if clicks_i > 0 else 0.0,
+                "cpa": round(spend_f / conv_i, 2) if conv_i > 0 else 0.0,
             }
         )
     return {
         "business_id": business.id,
         "attribution_note": "Platform-reported revenue and verified business revenue are tracked separately to prevent double-counting.",
+        "anomalies": anomalies,
         "channels": channels,
     }
 

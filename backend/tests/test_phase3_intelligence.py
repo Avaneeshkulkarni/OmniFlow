@@ -89,6 +89,13 @@ def test_intelligence_audiences_and_competitors(client):
     assert comp.status_code == 201
     assert comp.json()["name"] == "HydroBrand"
 
+    compared = client.post(
+        f"/api/v1/businesses/{business_id}/competitors/compare", headers=headers
+    )
+    assert compared.status_code == 200
+    assert len(compared.json()["comparisons"]) >= 1
+    assert "winning_angle" in compared.json()["comparisons"][0]
+
 
 def test_strategy_budget_cap_and_reports(client):
     headers, business_id = _setup_business(client)

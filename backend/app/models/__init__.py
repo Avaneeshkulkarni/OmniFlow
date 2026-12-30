@@ -41,6 +41,7 @@ from app.models.marketing import (
     MarketingMetric,
 )
 from app.models.user import Organization, OrganizationMember, OrganizationRole, User
+from app.services.idempotency import IdempotencyRecord  # noqa: F401
 
 __all__ = [
     "AgentConfig",

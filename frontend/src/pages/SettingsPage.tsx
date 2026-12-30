@@ -25,6 +25,20 @@ export function SettingsPage() {
   const [brandWebsite, setBrandWebsite] = useState("");
   const [brandPhone, setBrandPhone] = useState("");
   const [brandEmail, setBrandEmail] = useState("");
+  const [maxDaily, setMaxDaily] = useState(2000);
+  const [maxMonthly, setMaxMonthly] = useState(50000);
+
+  const budgetMutation = useMutation({
+    mutationFn: (businessId: string) =>
+      api.updateBudgetConstraints(businessId, {
+        max_daily_budget: maxDaily,
+        max_monthly_budget: maxMonthly,
+        max_campaign_spend: Math.round(maxMonthly * 0.5),
+        max_budget_increase_pct: 25,
+        require_approval_above: Math.round(maxDaily * 0.8),
+        allowed_objectives: ["sales", "leads", "traffic", "awareness"],
+      }),
+  });
 
   const createBizMutation = useMutation({
     mutationFn: api.createBusiness,
@@ -217,6 +231,45 @@ export function SettingsPage() {
           </button>
           {brandMutation.isSuccess && (
             <p className="text-xs text-emerald-400">Brand identity saved and audited.</p>
+          )}
+        </div>
+      )}
+
+      {selectedBiz && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 space-y-4">
+          <h2 className="text-sm font-semibold">Budget &amp; Safety Constraints ({selectedBiz.name})</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <label className="space-y-1">
+              <span className="text-slate-400">Max Daily Budget ({selectedBiz.currency})</span>
+              <input
+                type="number"
+                min={100}
+                value={maxDaily}
+                onChange={(e) => setMaxDaily(Number(e.target.value))}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-slate-400">Max Monthly Budget ({selectedBiz.currency})</span>
+              <input
+                type="number"
+                min={1000}
+                value={maxMonthly}
+                onChange={(e) => setMaxMonthly(Number(e.target.value))}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            onClick={() => budgetMutation.mutate(selectedBiz.id)}
+            disabled={budgetMutation.isPending}
+            className="rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-sm font-medium text-white"
+          >
+            {budgetMutation.isPending ? "Saving..." : "Save Budget Constraints"}
+          </button>
+          {budgetMutation.isSuccess && (
+            <p className="text-xs text-emerald-400">Budget constraints updated and audited.</p>
           )}
         </div>
       )}

@@ -2,8 +2,8 @@ from datetime import date
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi.responses import JSONResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_scoped_business, require_roles
@@ -27,6 +27,7 @@ from app.schemas.campaigns import (
     MetaOAuthStatus,
 )
 from app.services.governance import evaluate_campaign_action, record_audit_log
+from app.services.idempotency import get_idempotent_response, save_idempotent_response
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["campaigns"])
 meta_oauth_router = APIRouter(prefix="/integrations/meta", tags=["integrations"])
@@ -247,12 +248,20 @@ def list_campaigns(
 @router.post("/campaigns", response_model=CampaignRead, status_code=status.HTTP_201_CREATED)
 async def create_campaign(
     payload: CampaignCreateRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     business: BusinessProfile = Depends(get_scoped_business),
     membership: OrganizationMember = Depends(
         require_roles([OrganizationRole.OWNER.value, OrganizationRole.MARKETING_MANAGER.value])
     ),
     db: Session = Depends(get_db),
-) -> Campaign:
+) -> Campaign | JSONResponse:
+    existing_idem = get_idempotent_response(
+        db, business_id=business.id, endpoint="POST:/campaigns", key=idempotency_key
+    )
+    if existing_idem:
+        return JSONResponse(
+            status_code=existing_idem.response_status, content=existing_idem.response_body
+        )
     constraints = (
         db.query(BudgetConstraint).filter(BudgetConstraint.business_id == business.id).first()
     )
@@ -339,6 +348,14 @@ async def create_campaign(
     )
     db.commit()
     db.refresh(campaign)
+    save_idempotent_response(
+        db,
+        business_id=business.id,
+        endpoint="POST:/campaigns",
+        key=idempotency_key,
+        status_code=201,
+        body=CampaignRead.model_validate(campaign).model_dump(mode="json"),
+    )
     return campaign
 
 

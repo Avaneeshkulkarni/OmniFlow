@@ -25,6 +25,7 @@ from app.schemas.intelligence import (
     StrategyGenerateRequest,
 )
 from app.services.intelligence import (
+    compare_competitors,
     generate_intelligence_report,
     generate_marketing_report,
     generate_marketing_strategy,
@@ -129,6 +130,20 @@ def create_competitor(
     return comp
 
 
+@router.post("/competitors/compare")
+async def compare_business_competitors(
+    business: BusinessProfile = Depends(get_scoped_business),
+    db: Session = Depends(get_db),
+) -> dict[str, object]:
+    comps = (
+        db.query(CompetitorProfile)
+        .filter(CompetitorProfile.business_id == business.id)
+        .all()
+    )
+    names = [c.name for c in comps]
+    return await compare_competitors(db, business=business, competitor_names=names)
+
+
 @router.get("/strategies", response_model=list[MarketingStrategyRead])
 def list_strategies(
     business: BusinessProfile = Depends(get_scoped_business),
@@ -143,7 +158,7 @@ def list_strategies(
 
 
 @router.post("/strategies/generate", response_model=MarketingStrategyRead, status_code=status.HTTP_201_CREATED)
-def create_strategy(
+async def create_strategy(
     payload: StrategyGenerateRequest,
     business: BusinessProfile = Depends(get_scoped_business),
     membership: OrganizationMember = Depends(
@@ -151,7 +166,7 @@ def create_strategy(
     ),
     db: Session = Depends(get_db),
 ) -> MarketingStrategy:
-    return generate_marketing_strategy(
+    return await generate_marketing_strategy(
         db,
         business=business,
         user_id=membership.user_id,

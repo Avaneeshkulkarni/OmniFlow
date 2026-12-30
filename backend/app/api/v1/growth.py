@@ -1,6 +1,7 @@
+from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_scoped_business, require_roles
@@ -27,10 +28,14 @@ router = APIRouter(prefix="/businesses/{business_id}", tags=["growth"])
 
 @router.get("/analytics")
 def get_analytics(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
     business: BusinessProfile = Depends(get_scoped_business),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    return compute_analytics_breakdown(db, business)
+    return compute_analytics_breakdown(
+        db, business, start_date=start_date, end_date=end_date
+    )
 
 
 @router.get("/optimizations", response_model=list[OptimizationRead])
@@ -150,6 +155,27 @@ def evaluate_experiment(
     if not exp:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Experiment not found")
     evaluate_experiment_significance(exp)
+    if exp.status == "concluded" and exp.conclusion_note:
+        from app.models.agents import AgentMemory
+
+        title = f"Experiment Result: {exp.name}"
+        exists = (
+            db.query(AgentMemory)
+            .filter(AgentMemory.business_id == business.id, AgentMemory.title == title)
+            .first()
+        )
+        if not exists:
+            db.add(
+                AgentMemory(
+                    organization_id=business.organization_id,
+                    business_id=business.id,
+                    memory_type="experiment",
+                    title=title,
+                    content=exp.conclusion_note,
+                    tags=[exp.experiment_type, "experiment"],
+                    outcome_status="positive",
+                )
+            )
     db.commit()
     db.refresh(exp)
     return exp

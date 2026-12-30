@@ -1,9 +1,12 @@
+import json
+import re
 from datetime import UTC, datetime
 
+import httpx
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.models.business import BudgetConstraint, BusinessProfile
+from app.models.business import BrandIdentityProfile, BudgetConstraint, BusinessProfile
 from app.models.intelligence import (
     AudienceSegment,
     IntelligenceReport,
@@ -15,6 +18,23 @@ from app.providers.llm import get_llm_provider
 from app.services.governance import record_audit_log
 
 
+def _clean_text(text: str) -> str:
+    """Strip raw markdown asterisks, hashes, and backticks, and preserve clean line breaks."""
+    cleaned = re.sub(r"(?m)^\s{0,3}#{1,6}\s*", "", text)
+    cleaned = re.sub(r"\*{1,3}([^*]+)\*{1,3}", r"\1", cleaned)
+    cleaned = cleaned.replace("*", "").replace("#", "").replace("`", "")
+    cleaned = re.sub(r"\s+([•\-]\s+)", r"\n\1", cleaned)
+    return cleaned.strip()
+
+
+def _parse_json_block(raw: str) -> dict:
+    text = raw.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    return json.loads(text)
+
+
 async def generate_intelligence_report(
     db: Session,
     *,
@@ -22,42 +42,88 @@ async def generate_intelligence_report(
     user_id: str,
     focus_area: str,
 ) -> IntelligenceReport:
-    """Generate a traceable business intelligence & SWOT report (explicitly labelled if simulated)."""
-    llm = get_llm_provider()
-    llm_res = await llm.generate(
-        f"Generate market intelligence summary for {business.name} ({business.industry}) focusing on: {focus_area}"
+    """Generate a personalized, clean (no raw markdown) business intelligence & SWOT report."""
+    brand = (
+        db.query(BrandIdentityProfile)
+        .filter(BrandIdentityProfile.business_id == business.id)
+        .first()
     )
+    products = ", ".join(brand.products) if brand and brand.products else "General offerings"
+    services = ", ".join(brand.services) if brand and brand.services else "Standard services"
+    target = (brand.target_customers if brand and brand.target_customers else None) or "Digital buyers"
+    website = (brand.website if brand and brand.website else business.website_url) or "Not provided"
+
+    llm = get_llm_provider()
+    prompt = (
+        f"Return ONLY valid JSON (no markdown, no asterisks) with keys: "
+        f"market_summary (string, 2-3 crisp sentences), "
+        f"opportunity_score (number 0-100), "
+        f"swot_analysis (object with keys strengths, weaknesses, opportunities, threats — each a list of 3 short strings), "
+        f"trends (list of 3 short strings). "
+        f"Personalize specifically for Business: {business.name}, Industry: {business.industry}, "
+        f"Type: {business.business_type}, Website: {website}, Products: {products}, "
+        f"Services: {services}, Target Customers: {target}, Focus Area: {focus_area}."
+    )
+
+    market_summary = ""
+    opportunity_score = 74.0
+    swot = {
+        "strengths": [f"Focused positioning for {business.name} in {business.industry}"],
+        "weaknesses": ["Limited historical cross-channel attribution data"],
+        "opportunities": [f"Targeted campaigns for {target}", "Creative A/B testing"],
+        "threats": ["Rising CPMs in peak seasonal periods"],
+    }
+    trends = [
+        f"Short-form video creative dominance in {business.industry}",
+        "First-party audience retargeting efficiency",
+    ]
+    is_simulated = True
+
+    try:
+        llm_res = await llm.generate(prompt)
+        is_simulated = llm_res.is_simulated
+        if not is_simulated:
+            parsed = _parse_json_block(llm_res.content)
+            market_summary = _clean_text(str(parsed.get("market_summary", "")))
+            if "opportunity_score" in parsed:
+                opportunity_score = float(parsed["opportunity_score"])
+            if isinstance(parsed.get("swot_analysis"), dict):
+                swot = {
+                    k: [_clean_text(str(item)) for item in v]
+                    for k, v in parsed["swot_analysis"].items()
+                    if isinstance(v, list)
+                }
+            if isinstance(parsed.get("trends"), list):
+                trends = [_clean_text(str(t)) for t in parsed["trends"]]
+        else:
+            market_summary = _clean_text(llm_res.content)
+    except (httpx.HTTPError, json.JSONDecodeError, ValueError, TypeError):
+        market_summary = (
+            f"{business.name} ({business.industry}) can capture growth by focusing on "
+            f"{focus_area} for {target}."
+        )
 
     now_iso = datetime.now(UTC).isoformat()
     report = IntelligenceReport(
         organization_id=business.organization_id,
         business_id=business.id,
         title=f"{business.name} — Market Intelligence ({focus_area[:60]})",
-        market_summary=llm_res.content,
-        opportunity_score=74.0 if llm_res.is_simulated else 80.0,
-        swot_analysis={
-            "strengths": [f"Focused positioning in {business.industry}", "Agile digital execution"],
-            "weaknesses": ["Limited historical cross-channel attribution data"],
-            "opportunities": ["High-intent social & search acquisition", "Creative A/B testing"],
-            "threats": ["Rising CPMs in peak seasonal periods"],
-        },
-        trends=[
-            f"Short-form video creative dominance in {business.industry}",
-            "First-party audience retargeting efficiency",
-        ],
+        market_summary=market_summary,
+        opportunity_score=opportunity_score,
+        swot_analysis=swot,
+        trends=trends,
         sources=[
             {
-                "label": "Business Profile & Internal Workspace",
-                "url": business.website_url or "internal://business-profile",
+                "label": f"{business.name} Brand & Business Profile",
+                "url": website if website != "Not provided" else "internal://business-profile",
                 "retrieved_at": now_iso,
-                "is_simulated": llm_res.is_simulated,
+                "is_simulated": is_simulated,
             }
         ],
-        is_simulated=llm_res.is_simulated,
+        is_simulated=is_simulated,
     )
     db.add(report)
 
-    # Seed an initial persona if none exist yet for this business
     existing_persona = (
         db.query(AudienceSegment).filter(AudienceSegment.business_id == business.id).first()
     )
@@ -67,8 +133,8 @@ async def generate_intelligence_report(
                 organization_id=business.organization_id,
                 business_id=business.id,
                 name=f"Core {business.industry} Buyers",
-                demographics="Adults 22–40, urban & tier-1/2 digital shoppers",
-                pain_points=["Price-to-quality uncertainty", "Delivery speed"],
+                demographics=target,
+                pain_points=["Price-to-quality uncertainty", "Discovery & trust"],
                 interests=[business.industry, "Online shopping", "Product reviews"],
                 recommended_channels=["meta", "instagram", "google_search"],
             )
@@ -83,14 +149,14 @@ async def generate_intelligence_report(
         action="intelligence_report.generated",
         resource_type="intelligence_report",
         resource_id="pending",
-        details={"user_id": user_id, "is_simulated": llm_res.is_simulated},
+        details={"user_id": user_id, "is_simulated": is_simulated},
     )
     db.commit()
     db.refresh(report)
     return report
 
 
-def generate_marketing_strategy(
+async def generate_marketing_strategy(
     db: Session,
     *,
     business: BusinessProfile,
@@ -99,7 +165,7 @@ def generate_marketing_strategy(
     monthly_budget: float,
     target_audience_summary: str,
 ) -> MarketingStrategy:
-    """Generate a deterministic, budget-bounded marketing strategy & 4-week calendar."""
+    """Generate a personalized, budget-bounded marketing strategy via LLM with deterministic cap."""
     constraints = (
         db.query(BudgetConstraint)
         .filter(BudgetConstraint.business_id == business.id)
@@ -108,7 +174,7 @@ def generate_marketing_strategy(
     effective_budget = monthly_budget
     assumptions = [
         f"Target audience: {target_audience_summary}",
-        "Channel split assumes Meta Marketing API as primary initial paid channel.",
+        f"Objective: {objective} for {business.name} ({business.industry}).",
     ]
     if constraints and monthly_budget > constraints.max_monthly_budget:
         effective_budget = constraints.max_monthly_budget
@@ -122,16 +188,55 @@ def generate_marketing_strategy(
         {"channel": "Organic Social & Content", "share_pct": 15, "budget": round(effective_budget * 0.15, 2)},
     ]
     funnel_design = {
-        "tofu": "Short-form video & awareness hooks",
-        "mofu": "Product benefits, social proof, and carousel comparisons",
-        "bofu": "Dynamic retargeting with clear offer & CTA",
+        "tofu": f"Awareness hooks tailored to {target_audience_summary}",
+        "mofu": f"Product proof & value comparison for {business.name}",
+        "bofu": f"Conversion offer optimized for {objective}",
     }
     campaign_calendar = [
-        {"week": 1, "focus": "Launch core prospecting + 3 creative variants"},
+        {"week": 1, "focus": f"Launch {objective} prospecting for {target_audience_summary}"},
         {"week": 2, "focus": "Evaluate CTR/CPC & launch retargeting ad set"},
         {"week": 3, "focus": "Run controlled headline/audience A/B test"},
         {"week": 4, "focus": "Scale winning ad set within safety caps & refresh fatigued creatives"},
     ]
+
+    llm = get_llm_provider()
+    strat_prompt = (
+        f"Return ONLY valid JSON (no markdown, no asterisks) with keys: "
+        f"channel_allocation (list of 3 objects with channel, share_pct summing to 100), "
+        f"funnel_design (object with tofu, mofu, bofu strings), "
+        f"campaign_calendar (list of 4 objects with week 1-4 and focus string). "
+        f"Tailor specifically for Business: {business.name} ({business.industry}, {business.business_type}), "
+        f"Objective: {objective}, Monthly Budget: {effective_budget} {business.currency}, "
+        f"Audience: {target_audience_summary}."
+    )
+    try:
+        llm_res = await llm.generate(strat_prompt)
+        if not llm_res.is_simulated:
+            parsed = _parse_json_block(llm_res.content)
+            if isinstance(parsed.get("channel_allocation"), list) and len(parsed["channel_allocation"]) >= 2:
+                allocs = []
+                for item in parsed["channel_allocation"][:4]:
+                    pct = float(item.get("share_pct", 33))
+                    allocs.append({
+                        "channel": _clean_text(str(item.get("channel", "Channel"))),
+                        "share_pct": pct,
+                        "budget": round(effective_budget * (pct / 100.0), 2),
+                    })
+                channel_allocation = allocs
+            if isinstance(parsed.get("funnel_design"), dict):
+                funnel_design = {
+                    k: _clean_text(str(v)) for k, v in parsed["funnel_design"].items()
+                }
+            if isinstance(parsed.get("campaign_calendar"), list) and len(parsed["campaign_calendar"]) >= 2:
+                campaign_calendar = [
+                    {
+                        "week": int(item.get("week", idx + 1)),
+                        "focus": _clean_text(str(item.get("focus", ""))),
+                    }
+                    for idx, item in enumerate(parsed["campaign_calendar"][:4])
+                ]
+    except (httpx.HTTPError, json.JSONDecodeError, ValueError, TypeError):
+        pass
 
     strategy = MarketingStrategy(
         organization_id=business.organization_id,
@@ -236,3 +341,68 @@ def generate_marketing_report(
     db.commit()
     db.refresh(report)
     return report
+
+
+async def compare_competitors(
+    db: Session,
+    *,
+    business: BusinessProfile,
+    competitor_names: list[str],
+) -> dict[str, object]:
+    """Generate a structured, readable competitor comparison matrix for the business."""
+    brand = (
+        db.query(BrandIdentityProfile)
+        .filter(BrandIdentityProfile.business_id == business.id)
+        .first()
+    )
+    products = ", ".join(brand.products) if brand and brand.products else business.industry
+    names = [n.strip() for n in competitor_names if n.strip()] or ["Leading Industry Competitor"]
+
+    comparisons = [
+        {
+            "competitor": name,
+            "positioning_gap": f"{business.name} can differentiate from {name} with faster value delivery and localized messaging.",
+            "their_strength": "Established market awareness",
+            "their_weakness": "Generic messaging lacking hyper-targeted offers",
+            "winning_angle": f"Highlight {business.name}'s {products} with clear proof & offer.",
+        }
+        for name in names
+    ]
+    summary = f"Comparison of {business.name} ({business.industry}) against {', '.join(names)}."
+    is_simulated = True
+
+    llm = get_llm_provider()
+    prompt = (
+        f"Return ONLY valid JSON (no markdown, no asterisks, no hashes) with keys: "
+        f"summary (2 crisp sentences), comparisons (list of objects for each competitor with keys: "
+        f"competitor, positioning_gap, their_strength, their_weakness, winning_angle). "
+        f"Business: {business.name} ({business.industry}, offerings: {products}). "
+        f"Competitors: {', '.join(names)}."
+    )
+    try:
+        res = await llm.generate(prompt)
+        is_simulated = res.is_simulated
+        if not is_simulated:
+            parsed = _parse_json_block(res.content)
+            if parsed.get("summary"):
+                summary = _clean_text(str(parsed["summary"]))
+            if isinstance(parsed.get("comparisons"), list) and parsed["comparisons"]:
+                comparisons = [
+                    {
+                        "competitor": _clean_text(str(c.get("competitor", "Competitor"))),
+                        "positioning_gap": _clean_text(str(c.get("positioning_gap", ""))),
+                        "their_strength": _clean_text(str(c.get("their_strength", ""))),
+                        "their_weakness": _clean_text(str(c.get("their_weakness", ""))),
+                        "winning_angle": _clean_text(str(c.get("winning_angle", ""))),
+                    }
+                    for c in parsed["comparisons"]
+                ]
+    except (httpx.HTTPError, json.JSONDecodeError, ValueError, TypeError):
+        pass
+
+    return {
+        "business_name": business.name,
+        "summary": summary,
+        "comparisons": comparisons,
+        "is_simulated": is_simulated,
+    }
