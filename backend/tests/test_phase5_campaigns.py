@@ -60,7 +60,12 @@ def _setup_business(client: TestClient, autonomy_mode: str = "autonomous") -> tu
     return headers, biz.json()["id"]
 
 
-def test_meta_oauth_status_and_demo_connection(client):
+def test_meta_oauth_status_and_demo_connection(client, monkeypatch):
+    monkeypatch.setenv("META_APP_ID", "")
+    monkeypatch.setenv("META_APP_SECRET", "")
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
     headers, business_id = _setup_business(client)
 
     oauth = client.get(
@@ -76,6 +81,7 @@ def test_meta_oauth_status_and_demo_connection(client):
     assert demo.status_code == 201
     assert demo.json()["is_demo"] is True
     assert demo.json()["provider"] == "meta"
+    get_settings.cache_clear()
 
 
 def test_campaign_lifecycle_governance_and_insights(client):

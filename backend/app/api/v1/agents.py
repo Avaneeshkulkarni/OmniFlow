@@ -8,7 +8,7 @@ from app.db.base import utc_now
 from app.db.session import get_db
 from app.models.agents import AgentConfig, AgentMemory, AgentTask
 from app.models.business import BusinessProfile
-from app.models.marketing import AgentRun, ApprovalRequest
+from app.models.marketing import AgentRun, ApprovalRequest, Campaign
 from app.models.user import OrganizationMember, OrganizationRole
 from app.schemas.agents import (
     AgentConfigUpdate,
@@ -234,6 +234,24 @@ def decide_approval(
         run = db.query(AgentRun).filter(AgentRun.id == req.agent_run_id).first()
         if run:
             run.status = "approved" if payload.decision == "approved" else "rejected"
+
+    if payload.decision == "approved" and req.action_type in (
+        "campaign.create",
+        "campaign.launch_proposal",
+    ):
+        proposed = req.proposed_payload or {}
+        db.add(
+            Campaign(
+                organization_id=business.organization_id,
+                business_id=business.id,
+                provider=str(proposed.get("provider", "meta")),
+                name=str(proposed.get("name", req.summary[:80])),
+                objective=str(proposed.get("campaign_objective", proposed.get("objective", "sales"))),
+                daily_budget=float(proposed.get("daily_budget", req.estimated_spend or 500.0)),
+                status="active",
+                is_simulated=True,
+            )
+        )
 
     record_audit_log(
         db,

@@ -1,7 +1,9 @@
 from datetime import date
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, status
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_scoped_business, require_roles
@@ -27,6 +29,111 @@ from app.schemas.campaigns import (
 from app.services.governance import evaluate_campaign_action, record_audit_log
 
 router = APIRouter(prefix="/businesses/{business_id}", tags=["campaigns"])
+meta_oauth_router = APIRouter(prefix="/integrations/meta", tags=["integrations"])
+
+
+def _resolve_provider_and_token(
+    db: Session, business_id: str, provider_name: str, is_demo_hint: bool | None = None
+):
+    account = (
+        db.query(ConnectedAccount)
+        .filter(
+            ConnectedAccount.business_id == business_id,
+            ConnectedAccount.provider == provider_name,
+        )
+        .order_by(ConnectedAccount.is_demo.asc(), ConnectedAccount.created_at.desc())
+        .first()
+    )
+    is_demo = is_demo_hint if is_demo_hint is not None else (account.is_demo if account else True)
+    token = "demo_token"
+    if account:
+        cred = (
+            db.query(IntegrationCredential)
+            .filter(IntegrationCredential.connected_account_id == account.id)
+            .first()
+        )
+        if cred:
+            token = decrypt_secret(cred.encrypted_access_token)
+    return get_advertising_provider(is_demo=is_demo), token, account, is_demo
+
+
+@meta_oauth_router.get("/callback")
+async def meta_oauth_callback(
+    code: str = Query(...),
+    state: str = Query(...),
+    db: Session = Depends(get_db),
+):
+    """Exchange Meta OAuth authorization code for an access token and store encrypted credentials."""
+    settings = get_settings()
+    if not settings.META_APP_ID or not settings.META_APP_SECRET:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Meta App credentials are not configured.",
+        )
+    business = db.query(BusinessProfile).filter(BusinessProfile.id == state).first()
+    if not business:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Business not found")
+
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        token_resp = await client.get(
+            "https://graph.facebook.com/v21.0/oauth/access_token",
+            params={
+                "client_id": settings.META_APP_ID,
+                "redirect_uri": settings.META_REDIRECT_URI,
+                "client_secret": settings.META_APP_SECRET,
+                "code": code,
+            },
+        )
+        if token_resp.status_code != 200:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Meta token exchange failed: {token_resp.text}",
+            )
+        access_token = token_resp.json().get("access_token")
+        if not access_token:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Meta did not return an access_token",
+            )
+
+    provider = get_advertising_provider(is_demo=False)
+    accounts = await provider.get_accounts(access_token)
+    first_acc = accounts[0] if accounts else {"id": "act_meta_default", "name": f"{business.name} Meta Ads"}
+
+    connected = ConnectedAccount(
+        organization_id=business.organization_id,
+        business_id=business.id,
+        provider="meta",
+        account_type="ad_account",
+        external_account_id=first_acc["id"],
+        account_name=first_acc.get("name", "Meta Ad Account"),
+        is_demo=False,
+        status="connected",
+    )
+    db.add(connected)
+    db.flush()
+
+    db.add(
+        IntegrationCredential(
+            organization_id=business.organization_id,
+            connected_account_id=connected.id,
+            encrypted_access_token=encrypt_secret(access_token),
+            scopes=["ads_management", "ads_read", "business_management"],
+        )
+    )
+    record_audit_log(
+        db,
+        organization_id=business.organization_id,
+        business_id=business.id,
+        actor_type="user",
+        actor_id="meta_oauth",
+        action="integration.meta_connected",
+        resource_type="connected_account",
+        resource_id=connected.id,
+        details={"external_account_id": connected.external_account_id},
+    )
+    db.commit()
+    return RedirectResponse(url="http://localhost:5173/integrations?meta=connected")
 
 
 @router.get("/integrations", response_model=list[ConnectedAccountRead])
@@ -252,8 +359,10 @@ async def pause_campaign(
     if not campaign:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Campaign not found")
 
-    provider = get_advertising_provider(is_demo=campaign.is_simulated)
-    await provider.pause_campaign("token", campaign.external_campaign_id or campaign.id)
+    provider, token, _acc, _is_demo = _resolve_provider_and_token(
+        db, business.id, campaign.provider, is_demo_hint=campaign.is_simulated
+    )
+    await provider.pause_campaign(token, campaign.external_campaign_id or campaign.id)
     campaign.status = "paused"
     record_audit_log(
         db,
@@ -292,8 +401,10 @@ async def resume_campaign(
     if not campaign:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Campaign not found")
 
-    provider = get_advertising_provider(is_demo=campaign.is_simulated)
-    await provider.resume_campaign("token", campaign.external_campaign_id or campaign.id)
+    provider, token, _acc, _is_demo = _resolve_provider_and_token(
+        db, business.id, campaign.provider, is_demo_hint=campaign.is_simulated
+    )
+    await provider.resume_campaign(token, campaign.external_campaign_id or campaign.id)
     campaign.status = "active"
     record_audit_log(
         db,
@@ -324,8 +435,10 @@ async def sync_campaign_insights(
     if not campaign:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Campaign not found")
 
-    provider = get_advertising_provider(is_demo=campaign.is_simulated)
-    insights = await provider.get_insights("token", campaign.external_campaign_id or campaign.id)
+    provider, token, _acc, _is_demo = _resolve_provider_and_token(
+        db, business.id, campaign.provider, is_demo_hint=campaign.is_simulated
+    )
+    insights = await provider.get_insights(token, campaign.external_campaign_id or campaign.id)
     metric = MarketingMetric(
         organization_id=business.organization_id,
         business_id=business.id,

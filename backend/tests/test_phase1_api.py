@@ -191,7 +191,7 @@ def test_llm_abstraction_mock_fallback(client):
     res = test_client.post(
         "/api/v1/system/llm-test",
         headers=headers,
-        json={"prompt": "Generate launch strategy for eco-friendly bottles"},
+        json={"prompt": "Generate launch strategy for eco-friendly bottles", "provider": "mock"},
     )
     assert res.status_code == 200
     body = res.json()

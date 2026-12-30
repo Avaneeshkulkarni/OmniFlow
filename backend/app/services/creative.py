@@ -12,6 +12,7 @@ from app.models.creative import (
     SocialPost,
 )
 from app.providers.creative import MockImageGenerationProvider, MockSocialPublishingProvider
+from app.providers.llm import get_llm_provider
 from app.services.governance import record_audit_log
 
 PLATFORM_SPECS = [
@@ -61,6 +62,14 @@ async def generate_creative_asset(
     greeting = LANGUAGE_GREETINGS.get(language, LANGUAGE_GREETINGS["en"])
     headline = f"{company_name}: {event_name or prompt[:50]}"
     primary_text = f"{greeting}! {prompt} — brought to you by {company_name} ({tone})."
+
+    llm = get_llm_provider()
+    llm_res = await llm.generate(
+        f"Write a concise {language} marketing poster headline and 2-sentence caption for "
+        f"{company_name} ({business.industry}, tone: {tone}). Request: {prompt}. Event: {event_name or 'None'}."
+    )
+    if not llm_res.is_simulated and llm_res.content.strip():
+        primary_text = llm_res.content.strip()
     hashtags = [
         f"#{company_name.replace(' ', '')}",
         f"#{business.industry.replace(' ', '')}",
