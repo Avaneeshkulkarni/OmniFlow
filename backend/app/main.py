@@ -4,7 +4,17 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import app.models
-from app.api.v1 import agents, auth, businesses, campaigns, creative, growth, intelligence, system
+from app.api.v1 import (
+    agents,
+    auth,
+    businesses,
+    campaigns,
+    creative,
+    creative_studio,
+    growth,
+    intelligence,
+    system,
+)
 from app.core.config import get_settings
 from app.core.logging import configure_logging
 from app.db.base import Base
@@ -41,6 +51,7 @@ app.include_router(businesses.router, prefix=settings.API_V1_PREFIX)
 app.include_router(agents.router, prefix=settings.API_V1_PREFIX)
 app.include_router(intelligence.router, prefix=settings.API_V1_PREFIX)
 app.include_router(creative.router, prefix=settings.API_V1_PREFIX)
+app.include_router(creative_studio.router, prefix=settings.API_V1_PREFIX)
 app.include_router(campaigns.router, prefix=settings.API_V1_PREFIX)
 app.include_router(campaigns.meta_oauth_router, prefix=settings.API_V1_PREFIX)
 app.include_router(growth.router, prefix=settings.API_V1_PREFIX)

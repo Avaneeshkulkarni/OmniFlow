@@ -7,6 +7,13 @@ from pydantic import BaseModel, Field
 class CreativeGenerateRequest(BaseModel):
     prompt: str = Field(min_length=3, max_length=1000)
     asset_type: Literal["poster", "ad_copy", "carousel", "video_script"] = "poster"
+    template: Literal[
+        "festive_celebration",
+        "product_launch",
+        "sale_promo",
+        "corporate_announcement",
+    ] = "festive_celebration"
+    include_company_info: bool = True
     event_name: str | None = None
     language: Literal["en", "hi", "mr"] = "en"
 

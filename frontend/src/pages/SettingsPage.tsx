@@ -22,6 +22,9 @@ export function SettingsPage() {
   const [companyName, setCompanyName] = useState("");
   const [brandTone, setBrandTone] = useState("modern, trustworthy");
   const [colors, setColors] = useState("#0F172A, #6366F1");
+  const [brandWebsite, setBrandWebsite] = useState("");
+  const [brandPhone, setBrandPhone] = useState("");
+  const [brandEmail, setBrandEmail] = useState("");
 
   const createBizMutation = useMutation({
     mutationFn: api.createBusiness,
@@ -38,6 +41,11 @@ export function SettingsPage() {
         company_name: companyName || selectedBiz?.name || "Brand",
         brand_colors: colors.split(",").map((c) => c.trim()).filter(Boolean),
         fonts: ["Inter"],
+        website: brandWebsite || selectedBiz?.website_url || undefined,
+        contact_info: {
+          ...(brandPhone ? { phone: brandPhone } : {}),
+          ...(brandEmail ? { email: brandEmail } : {}),
+        },
         products: [],
         services: [],
         brand_tone: brandTone,
@@ -179,6 +187,24 @@ export function SettingsPage() {
               onChange={(e) => setColors(e.target.value)}
               placeholder="Brand Colors (comma-separated hex)"
               className="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm md:col-span-2"
+            />
+            <input
+              value={brandWebsite}
+              onChange={(e) => setBrandWebsite(e.target.value)}
+              placeholder="Company Website (e.g. https://yourbrand.com)"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm md:col-span-2"
+            />
+            <input
+              value={brandPhone}
+              onChange={(e) => setBrandPhone(e.target.value)}
+              placeholder="Contact Phone (shown on posters)"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
+            />
+            <input
+              value={brandEmail}
+              onChange={(e) => setBrandEmail(e.target.value)}
+              placeholder="Contact Email (shown on posters)"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
             />
           </div>
           <button

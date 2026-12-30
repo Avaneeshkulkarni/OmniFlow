@@ -3,9 +3,11 @@ import type {
   AgentMemory,
   AgentRun,
   AgentStatus,
+  AIConcept,
   AnalyticsBreakdown,
   ApprovalRequest,
   AudienceSegment,
+  BrandAsset,
   BrandIdentity,
   BudgetConstraint,
   BusinessProfile,
@@ -13,7 +15,10 @@ import type {
   CompetitorProfile,
   ConnectedAccount,
   CreativeAsset,
+  CreativeDesign,
   DashboardSummary,
+  DesignPage,
+  DesignTemplate,
   Experiment,
   FestivalEvent,
   IntelligenceReport,
@@ -24,6 +29,7 @@ import type {
   OptimizationRecommendation,
   SandboxSimulation,
   SocialPost,
+  SocialVariant,
 } from "@/types/domain";
 
 const API_BASE = "/api/v1";
@@ -194,7 +200,14 @@ export const api = {
 
   generateCreative: (
     businessId: string,
-    body: { prompt: string; asset_type: string; event_name?: string; language: string }
+    body: {
+      prompt: string;
+      asset_type: string;
+      template?: string;
+      include_company_info?: boolean;
+      event_name?: string;
+      language: string;
+    }
   ) =>
     request<CreativeAsset>(`/businesses/${businessId}/creatives/generate`, {
       method: "POST",
@@ -304,5 +317,79 @@ export const api = {
     request<SandboxSimulation>(`/businesses/${businessId}/sandbox/simulate`, {
       method: "POST",
       body: JSON.stringify({ scenarios }),
+    }),
+
+  // Creative Studio v2 (Canva-like Editor)
+  getBrandKit: (businessId: string) =>
+    request<BrandIdentity>(`/creative/brand?business_id=${businessId}`),
+
+  listBrandAssets: (businessId: string) =>
+    request<BrandAsset[]>(`/creative/brand/assets?business_id=${businessId}`),
+
+  uploadBrandAsset: (
+    businessId: string,
+    body: { asset_type: string; name: string; data_url: string; mime_type: string }
+  ) =>
+    request<BrandAsset>(`/creative/brand/assets?business_id=${businessId}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  listTemplates: (category?: string, q?: string) => {
+    const params = new URLSearchParams();
+    if (category) params.set("category", category);
+    if (q) params.set("q", q);
+    const qs = params.toString();
+    return request<DesignTemplate[]>(`/creative/templates${qs ? `?${qs}` : ""}`);
+  },
+
+  toggleFavoriteTemplate: (templateId: string) =>
+    request<{ is_favorite: boolean }>(`/creative/templates/${templateId}/favorite`, {
+      method: "POST",
+    }),
+
+  listDesigns: (businessId: string) =>
+    request<CreativeDesign[]>(`/creative/designs?business_id=${businessId}`),
+
+  createDesign: (
+    businessId: string,
+    body: { title: string; template_id?: string; pages: DesignPage[] }
+  ) =>
+    request<CreativeDesign>(`/creative/designs?business_id=${businessId}`, {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+
+  updateDesign: (
+    businessId: string,
+    designId: string,
+    body: { title?: string; version_note?: string; pages?: DesignPage[] }
+  ) =>
+    request<CreativeDesign>(`/creative/designs/${designId}?business_id=${businessId}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
+  generateAIConcepts: (
+    businessId: string,
+    body: {
+      prompt: string;
+      occasion?: string;
+      offer?: string;
+      language: string;
+      design_style: string;
+      width: number;
+      height: number;
+    }
+  ) =>
+    request<{ job_id: string; provider: string; is_simulated: boolean; concepts: AIConcept[] }>(
+      `/creative/generate?business_id=${businessId}`,
+      { method: "POST", body: JSON.stringify(body) }
+    ),
+
+  adaptDesignPlatforms: (businessId: string, designId: string, platforms: string[]) =>
+    request<SocialVariant[]>(`/creative/designs/${designId}/adapt?business_id=${businessId}`, {
+      method: "POST",
+      body: JSON.stringify({ platforms }),
     }),
 };

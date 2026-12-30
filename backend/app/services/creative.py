@@ -38,6 +38,8 @@ async def generate_creative_asset(
     asset_type: str,
     event_name: str | None,
     language: str,
+    template: str = "festive_celebration",
+    include_company_info: bool = True,
 ) -> CreativeAsset:
     """Generate a brand-consistent creative asset + platform-specific variations."""
     brand = (
@@ -51,17 +53,10 @@ async def generate_creative_asset(
     accent_color = colors[1] if len(colors) > 1 else colors[0]
     tone = brand.brand_tone if brand else "modern, trustworthy"
 
-    img_provider = MockImageGenerationProvider()
-    img_res = await img_provider.generate_image(
-        prompt,
-        company_name=company_name,
-        primary_color=primary_color,
-        accent_color=accent_color,
-    )
-
     greeting = LANGUAGE_GREETINGS.get(language, LANGUAGE_GREETINGS["en"])
     headline = f"{company_name}: {event_name or prompt[:50]}"
     primary_text = f"{greeting}! {prompt} — brought to you by {company_name} ({tone})."
+    cta = "Shop Now" if business.business_type == "ecommerce" else "Learn More"
 
     llm = get_llm_provider()
     llm_res = await llm.generate(
@@ -70,6 +65,26 @@ async def generate_creative_asset(
     )
     if not llm_res.is_simulated and llm_res.content.strip():
         primary_text = llm_res.content.strip()
+
+    website = (brand.website if brand and brand.website else business.website_url) if include_company_info else None
+    contact_line = None
+    if include_company_info and brand and brand.contact_info:
+        parts = [str(v) for v in brand.contact_info.values() if v]
+        contact_line = " | ".join(parts) if parts else None
+
+    img_provider = MockImageGenerationProvider()
+    img_res = await img_provider.generate_image(
+        prompt,
+        company_name=company_name,
+        primary_color=primary_color,
+        accent_color=accent_color,
+        template=template,
+        headline=headline,
+        cta=cta,
+        website=website,
+        contact_line=contact_line,
+        logo_url=brand.logo_url if brand else None,
+    )
     hashtags = [
         f"#{company_name.replace(' ', '')}",
         f"#{business.industry.replace(' ', '')}",

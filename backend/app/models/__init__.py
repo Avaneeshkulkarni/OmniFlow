@@ -12,6 +12,16 @@ from app.models.creative import (
     PublishingRecord,
     SocialPost,
 )
+from app.models.creative_studio import (
+    BrandAsset,
+    CreativeDesign,
+    CreativeGenerationJob,
+    CreativeVersion,
+    DesignPage,
+    DesignTemplate,
+    FavouriteTemplate,
+    SocialCreativeVariant,
+)
 from app.models.growth import Experiment, ExperimentVariant, OptimizationRecommendation
 from app.models.intelligence import (
     AudienceSegment,
@@ -42,6 +52,7 @@ __all__ = [
     "AudienceSegment",
     "AuditLog",
     "AutonomyMode",
+    "BrandAsset",
     "BrandIdentityProfile",
     "BudgetConstraint",
     "BusinessProfile",
@@ -49,9 +60,15 @@ __all__ = [
     "CompetitorProfile",
     "ConnectedAccount",
     "CreativeAsset",
+    "CreativeDesign",
+    "CreativeGenerationJob",
     "CreativeVariation",
+    "CreativeVersion",
+    "DesignPage",
+    "DesignTemplate",
     "Experiment",
     "ExperimentVariant",
+    "FavouriteTemplate",
     "FestivalEvent",
     "IntegrationCredential",
     "IntelligenceReport",
@@ -64,6 +81,7 @@ __all__ = [
     "OrganizationMember",
     "OrganizationRole",
     "PublishingRecord",
+    "SocialCreativeVariant",
     "SocialPost",
     "User",
 ]

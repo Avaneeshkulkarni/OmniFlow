@@ -45,6 +45,7 @@ export interface BrandIdentity {
   fonts: string[];
   brand_guidelines?: string | null;
   website?: string | null;
+  contact_info?: Record<string, string>;
   products: string[];
   services: string[];
   brand_tone: string;
@@ -153,6 +154,72 @@ export interface IntelligenceReport {
   created_at: string;
 }
 
+export interface BrandAsset {
+  id: string;
+  business_id: string;
+  asset_type: string;
+  name: string;
+  data_url: string;
+  mime_type: string;
+  created_at: string;
+}
+
+export interface DesignTemplate {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string;
+  design_style: string;
+  width: number;
+  height: number;
+  supported_platforms: string[];
+  thumbnail_svg: string;
+  document_json: Record<string, unknown>;
+  is_system: boolean;
+  is_favorite: boolean;
+}
+
+export interface DesignPage {
+  id?: string;
+  page_order: number;
+  name: string;
+  width: number;
+  height: number;
+  background: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface CreativeDesign {
+  id: string;
+  business_id: string;
+  template_id: string | null;
+  title: string;
+  schema_version: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  pages: DesignPage[];
+}
+
+export interface AIConcept {
+  concept_name: string;
+  layout_type: string;
+  rationale: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface SocialVariant {
+  id: string;
+  platform: string;
+  width: number;
+  height: number;
+  has_overflow_warning: boolean;
+  document_json: Record<string, unknown>;
+  caption: string;
+  hashtags: string[];
+  cta: string;
+}
+
 export interface AnalyticsBreakdown {
   business_id: string;
   attribution_note: string;
@@ -257,6 +324,72 @@ export interface SocialPost {
   created_at: string;
 }
 
+export interface BrandAsset {
+  id: string;
+  business_id: string;
+  asset_type: string;
+  name: string;
+  data_url: string;
+  mime_type: string;
+  created_at: string;
+}
+
+export interface DesignTemplate {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string;
+  design_style: string;
+  width: number;
+  height: number;
+  supported_platforms: string[];
+  thumbnail_svg: string;
+  document_json: Record<string, unknown>;
+  is_system: boolean;
+  is_favorite: boolean;
+}
+
+export interface DesignPage {
+  id?: string;
+  page_order: number;
+  name: string;
+  width: number;
+  height: number;
+  background: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface CreativeDesign {
+  id: string;
+  business_id: string;
+  template_id: string | null;
+  title: string;
+  schema_version: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  pages: DesignPage[];
+}
+
+export interface AIConcept {
+  concept_name: string;
+  layout_type: string;
+  rationale: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface SocialVariant {
+  id: string;
+  platform: string;
+  width: number;
+  height: number;
+  has_overflow_warning: boolean;
+  document_json: Record<string, unknown>;
+  caption: string;
+  hashtags: string[];
+  cta: string;
+}
+
 export interface AnalyticsBreakdown {
   business_id: string;
   attribution_note: string;
@@ -359,6 +492,72 @@ export interface Campaign {
   status: string;
   is_simulated: boolean;
   created_at: string;
+}
+
+export interface BrandAsset {
+  id: string;
+  business_id: string;
+  asset_type: string;
+  name: string;
+  data_url: string;
+  mime_type: string;
+  created_at: string;
+}
+
+export interface DesignTemplate {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string;
+  design_style: string;
+  width: number;
+  height: number;
+  supported_platforms: string[];
+  thumbnail_svg: string;
+  document_json: Record<string, unknown>;
+  is_system: boolean;
+  is_favorite: boolean;
+}
+
+export interface DesignPage {
+  id?: string;
+  page_order: number;
+  name: string;
+  width: number;
+  height: number;
+  background: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface CreativeDesign {
+  id: string;
+  business_id: string;
+  template_id: string | null;
+  title: string;
+  schema_version: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  pages: DesignPage[];
+}
+
+export interface AIConcept {
+  concept_name: string;
+  layout_type: string;
+  rationale: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface SocialVariant {
+  id: string;
+  platform: string;
+  width: number;
+  height: number;
+  has_overflow_warning: boolean;
+  document_json: Record<string, unknown>;
+  caption: string;
+  hashtags: string[];
+  cta: string;
 }
 
 export interface AnalyticsBreakdown {
@@ -472,6 +671,72 @@ export interface MarketingReport {
   created_at: string;
 }
 
+export interface BrandAsset {
+  id: string;
+  business_id: string;
+  asset_type: string;
+  name: string;
+  data_url: string;
+  mime_type: string;
+  created_at: string;
+}
+
+export interface DesignTemplate {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string;
+  design_style: string;
+  width: number;
+  height: number;
+  supported_platforms: string[];
+  thumbnail_svg: string;
+  document_json: Record<string, unknown>;
+  is_system: boolean;
+  is_favorite: boolean;
+}
+
+export interface DesignPage {
+  id?: string;
+  page_order: number;
+  name: string;
+  width: number;
+  height: number;
+  background: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface CreativeDesign {
+  id: string;
+  business_id: string;
+  template_id: string | null;
+  title: string;
+  schema_version: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  pages: DesignPage[];
+}
+
+export interface AIConcept {
+  concept_name: string;
+  layout_type: string;
+  rationale: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface SocialVariant {
+  id: string;
+  platform: string;
+  width: number;
+  height: number;
+  has_overflow_warning: boolean;
+  document_json: Record<string, unknown>;
+  caption: string;
+  hashtags: string[];
+  cta: string;
+}
+
 export interface AnalyticsBreakdown {
   business_id: string;
   attribution_note: string;
@@ -576,6 +841,72 @@ export interface SocialPost {
   created_at: string;
 }
 
+export interface BrandAsset {
+  id: string;
+  business_id: string;
+  asset_type: string;
+  name: string;
+  data_url: string;
+  mime_type: string;
+  created_at: string;
+}
+
+export interface DesignTemplate {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string;
+  design_style: string;
+  width: number;
+  height: number;
+  supported_platforms: string[];
+  thumbnail_svg: string;
+  document_json: Record<string, unknown>;
+  is_system: boolean;
+  is_favorite: boolean;
+}
+
+export interface DesignPage {
+  id?: string;
+  page_order: number;
+  name: string;
+  width: number;
+  height: number;
+  background: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface CreativeDesign {
+  id: string;
+  business_id: string;
+  template_id: string | null;
+  title: string;
+  schema_version: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  pages: DesignPage[];
+}
+
+export interface AIConcept {
+  concept_name: string;
+  layout_type: string;
+  rationale: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface SocialVariant {
+  id: string;
+  platform: string;
+  width: number;
+  height: number;
+  has_overflow_warning: boolean;
+  document_json: Record<string, unknown>;
+  caption: string;
+  hashtags: string[];
+  cta: string;
+}
+
 export interface AnalyticsBreakdown {
   business_id: string;
   attribution_note: string;
@@ -678,6 +1009,72 @@ export interface Campaign {
   status: string;
   is_simulated: boolean;
   created_at: string;
+}
+
+export interface BrandAsset {
+  id: string;
+  business_id: string;
+  asset_type: string;
+  name: string;
+  data_url: string;
+  mime_type: string;
+  created_at: string;
+}
+
+export interface DesignTemplate {
+  id: string;
+  name: string;
+  category: string;
+  subcategory: string;
+  design_style: string;
+  width: number;
+  height: number;
+  supported_platforms: string[];
+  thumbnail_svg: string;
+  document_json: Record<string, unknown>;
+  is_system: boolean;
+  is_favorite: boolean;
+}
+
+export interface DesignPage {
+  id?: string;
+  page_order: number;
+  name: string;
+  width: number;
+  height: number;
+  background: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface CreativeDesign {
+  id: string;
+  business_id: string;
+  template_id: string | null;
+  title: string;
+  schema_version: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  pages: DesignPage[];
+}
+
+export interface AIConcept {
+  concept_name: string;
+  layout_type: string;
+  rationale: string;
+  document_json: Record<string, unknown>;
+}
+
+export interface SocialVariant {
+  id: string;
+  platform: string;
+  width: number;
+  height: number;
+  has_overflow_warning: boolean;
+  document_json: Record<string, unknown>;
+  caption: string;
+  hashtags: string[];
+  cta: string;
 }
 
 export interface AnalyticsBreakdown {

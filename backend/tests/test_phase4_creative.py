@@ -67,6 +67,8 @@ def _setup_business(client: TestClient) -> tuple[dict[str, str], str]:
             "brand_colors": ["#7C2D12", "#F59E0B"],
             "fonts": ["Inter"],
             "brand_tone": "warm, festive",
+            "website": "https://aurajewels.example",
+            "contact_info": {"phone": "+91-9876543210"},
         },
     )
     return headers, business_id
@@ -81,15 +83,19 @@ def test_creative_poster_variations_and_social_publishing(client):
         json={
             "prompt": "Create a Diwali greeting poster for my company",
             "asset_type": "poster",
+            "template": "festive_celebration",
+            "include_company_info": True,
             "event_name": "Diwali",
             "language": "hi",
         },
     )
     assert gen.status_code == 201, gen.text
     asset = gen.json()
-    assert asset["is_simulated"] is True
+    assert asset["is_simulated"] is False
     assert "#7C2D12" in asset["svg_preview"]
     assert "AuraJewels" in asset["svg_preview"]
+    assert "aurajewels.example" in asset["svg_preview"]
+    assert "+91-9876543210" in asset["svg_preview"]
     assert len(asset["variations"]) == 4
 
     post = client.post(

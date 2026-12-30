@@ -52,6 +52,8 @@ async def create_creative(
         asset_type=payload.asset_type,
         event_name=payload.event_name,
         language=payload.language,
+        template=payload.template,
+        include_company_info=payload.include_company_info,
     )
 
 
